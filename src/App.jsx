@@ -19,9 +19,12 @@ const RESULTS_TABLE_ID = 'results';
 const exams = [
   { icon: '𝄞', title: 'آزمون نت‌خوانی', description: 'تشخیص نام نت‌ها روی خطوط حامل', color: 'gold', tag: 'آموزش نت‌ها' },
   { icon: '♩', title: 'آزمون ریتم', description: 'شناخت کشش نت‌ها و میزان‌ها', color: 'blue', tag: 'تمرین ریتم' },
+  { icon: '🥁', title: 'ریتم‌شناسی ساده', description: 'شناخت الگوهای ریتمیک و کشش نت‌ها در سطح مقدماتی', color: 'green', tag: 'سطح آسان' },
+  { icon: '🎼', title: 'ریتم‌شناسی سخت', description: 'تشخیص الگوهای پیچیده ریتمیک و ترکیب کشش‌ها', color: 'purple', tag: 'سطح پیشرفته' },
   { icon: '🎵', title: 'دستگاه‌شناسی', description: 'شناخت دستگاه‌ها، آوازها و گوشه‌ها', color: 'purple', tag: 'مبانی موسیقی ایرانی' },
   { icon: '▥', title: 'گزارش پیشرفت', description: 'بررسی نمرات و روند یادگیری', color: 'green', tag: 'عملکرد هنرجو' }
 ];
+
 
 const noteNames = ['می', 'فا', 'سل', 'لا', 'سی', 'دو', 'ر', 'می', 'فا'];
 const answerOptions = ['دو', 'ر', 'می', 'فا', 'سل', 'لا', 'سی'];
