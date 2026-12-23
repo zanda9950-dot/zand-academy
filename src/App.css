@@ -1242,3 +1242,92 @@ footer p {
     font-size: 50px;
   }
 }
+/* Login input visibility fix */
+
+.login-card input {
+  color: #17243b !important;
+  background: #ffffff !important;
+  border: 1px solid #c9cdd5;
+  font-family: 'Vazirmatn', Tahoma, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  caret-color: #b38d4a;
+}
+
+.login-card input::placeholder {
+  color: #858b96 !important;
+  opacity: 1;
+}
+
+.login-card input:focus {
+  color: #17243b !important;
+  background: #ffffff !important;
+  border-color: #d6ad58;
+  outline: 2px solid rgba(214, 173, 88, 0.2);
+}
+
+.login-card input:-webkit-autofill {
+  -webkit-text-fill-color: #17243b !important;
+}
+
+/* FORCE LOGIN INPUT COLORS */
+
+.academy .login-card input,
+.academy .login-card input[type="text"],
+.academy .login-card input[type="email"],
+.academy .login-card input[type="password"] {
+  background-color: #ffffff !important;
+  color: #17243b !important;
+  -webkit-text-fill-color: #17243b !important;
+  border: 2px solid #d6ad58 !important;
+  opacity: 1 !important;
+}
+
+.academy .login-card input::placeholder {
+  color: #777b83 !important;
+  -webkit-text-fill-color: #777b83 !important;
+  opacity: 1 !important;
+}
+
+.academy .login-card input:focus {
+  background-color: #ffffff !important;
+  color: #17243b !important;
+  -webkit-text-fill-color: #17243b !important;
+  outline: none !important;
+}
+
+.login-card .login-input {
+  background: #ffffff !important;
+  color: #17243b !important;
+  -webkit-text-fill-color: #17243b !important;
+  border: 1px solid #d6ad58 !important;
+  opacity: 1 !important;
+}
+
+.login-card .login-input::placeholder {
+  color: #858993 !important;
+  -webkit-text-fill-color: #858993 !important;
+}
+
+/* Login page text visibility fix */
+
+.academy .login-card {
+  background: #142239 !important;
+  color: #f7f8fc !important;
+}
+
+.academy .login-card h1,
+.academy .login-card h2,
+.academy .login-card h3 {
+  color: #f5d894 !important;
+}
+
+.academy .login-card label {
+  color: #f7f8fc !important;
+}
+
+.academy .login-card p,
+.academy .login-card .card-subtitle,
+.academy .login-card .security {
+  color: #c1ccdc !important;
+}
