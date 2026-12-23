@@ -330,11 +330,15 @@ export default function App() {
       }
 
     } catch (error) {
-      console.error('Login error:', error);
-      alert('ورود انجام نشد. ایمیل و رمز عبور را بررسی کنید.');
-    } finally {
-      setIsLoggingIn(false);
-    }
+  console.error('Login error:', error);
+
+  alert(
+    'خطای ورود:\n' +
+    (error.message || 'خطای نامشخص') +
+    '\nکد خطا: ' +
+    (error.code || 'نامشخص')
+  );
+}
   }
 
   // ثبت‌نام هنرجو
