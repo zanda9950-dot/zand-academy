@@ -25,13 +25,41 @@ const exams = [
   { icon: '▥', title: 'گزارش پیشرفت', description: 'بررسی نمرات و روند یادگیری', color: 'green', tag: 'عملکرد هنرجو' }
 ];
 
-
 const noteNames = ['می', 'فا', 'سل', 'لا', 'سی', 'دو', 'ر', 'می', 'فا'];
 const answerOptions = ['دو', 'ر', 'می', 'فا', 'سل', 'لا', 'سی'];
 
 function makeQuestions() {
   return Array.from({ length: 10 }, () => Math.floor(Math.random() * 9));
 }
+
+// بانک سؤال‌های آزمون ریتم
+const rhythmQuestions = {
+  simple: [
+    { time: '4/4', notes: ['quarter', 'quarter', 'half'], options: ['سیاه، سیاه، سفید', 'دو سفید', 'چهار چنگ و دو سیاه'], answer: 0 },
+    { time: '4/4', notes: ['half', 'half'], options: ['چهار سیاه', 'دو سفید', 'یک گرد'], answer: 1 },
+    { time: '4/4', notes: ['quarter', 'quarter', 'quarter', 'quarter'], options: ['دو سفید', 'چهار سیاه', 'یک سفید و دو چنگ'], answer: 1 },
+    { time: '4/4', notes: ['whole'], options: ['دو سفید', 'چهار سیاه', 'یک گرد'], answer: 2 },
+    { time: '4/4', notes: ['eighth', 'eighth', 'quarter', 'half'], options: ['دو چنگ، یک سیاه، یک سفید', 'چهار سیاه', 'یک سفید و دو سیاه'], answer: 0 },
+    { time: '4/4', notes: ['half', 'quarter', 'quarter'], options: ['یک سفید و دو سیاه', 'دو سفید', 'چهار چنگ'], answer: 0 },
+    { time: '4/4', notes: ['quarterRest', 'quarter', 'half'], options: ['سکوت سیاه، سیاه، سفید', 'دو سفید', 'گرد'], answer: 0 },
+    { time: '4/4', notes: ['quarter', 'eighth', 'eighth', 'quarter', 'quarter'], options: ['سیاه، دو چنگ، دو سیاه', 'دو سفید', 'چهار سیاه'], answer: 0 },
+    { time: '4/4', notes: ['halfRest', 'half'], options: ['سکوت سفید و سفید', 'چهار سیاه', 'دو گرد'], answer: 0 },
+    { time: '4/4', notes: ['eighth', 'eighth', 'eighth', 'eighth', 'quarter', 'quarter'], options: ['چهار چنگ و دو سیاه', 'دو سفید', 'یک گرد'], answer: 0 }
+  ],
+
+  hard: [
+    { time: '4/4', notes: ['dottedQuarter', 'eighth', 'half'], options: ['سیاه نقطه‌دار، چنگ، سفید', 'دو سفید', 'چهار سیاه'], answer: 0 },
+    { time: '4/4', notes: ['quarter', 'eighthRest', 'eighth', 'half'], options: ['سیاه، سکوت چنگ، چنگ، سفید', 'دو سفید', 'چهار سیاه'], answer: 0 },
+    { time: '4/4', notes: ['dottedHalf', 'quarter'], options: ['سفید نقطه‌دار و سیاه', 'سه سیاه و یک چنگ', 'گرد'], answer: 0 },
+    { time: '4/4', notes: ['eighth', 'quarter', 'eighth', 'quarter', 'quarter'], options: ['چنگ، سیاه، چنگ، سیاه، سیاه', 'دو سفید', 'چهار سیاه'], answer: 0 },
+    { time: '4/4', notes: ['quarterRest', 'eighth', 'eighth', 'half'], options: ['سکوت سیاه، دو چنگ، سفید', 'دو سفید', 'یک گرد'], answer: 0 },
+    { time: '4/4', notes: ['dottedQuarter', 'eighth', 'quarter', 'quarter'], options: ['سیاه نقطه‌دار، چنگ، دو سیاه', 'چهار سیاه', 'دو سفید'], answer: 0 },
+    { time: '4/4', notes: ['halfRest', 'quarter', 'quarter'], options: ['سکوت سفید و دو سیاه', 'یک گرد', 'دو سفید'], answer: 0 },
+    { time: '4/4', notes: ['eighth', 'eighth', 'dottedQuarter', 'eighth', 'eighth'], options: ['دو چنگ، سیاه نقطه‌دار، دو چنگ', 'دو سفید', 'چهار سیاه'], answer: 0 },
+    { time: '4/4', notes: ['dottedHalf', 'eighth', 'eighth'], options: ['سفید نقطه‌دار و دو چنگ', 'یک گرد', 'دو سیاه و یک سفید'], answer: 0 },
+    { time: '4/4', notes: ['quarter', 'eighth', 'eighth', 'quarterRest', 'quarter'], options: ['سیاه، دو چنگ، سکوت سیاه، سیاه', 'دو سفید', 'چهار سیاه'], answer: 0 }
+  ]
+};
 
 function NoteStaff({ noteIndex }) {
   const y = 180 - noteIndex * 10;
@@ -49,7 +77,9 @@ function NoteStaff({ noteIndex }) {
           strokeWidth="1.5"
         />
       ))}
+
       <text x="42" y="158" fontSize="55" fill="currentColor">𝄞</text>
+
       <ellipse
         cx="175"
         cy={y}
@@ -58,11 +88,120 @@ function NoteStaff({ noteIndex }) {
         transform={`rotate(-20 175 ${y})`}
         fill="currentColor"
       />
+
       <line
         x1="183"
         y1={y}
         x2="183"
         y2={y - 43}
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
+// نمایش تصویری الگوی ریتم
+function RhythmStaff({ question }) {
+  const spacing = Math.min(75, 350 / Math.max(question.notes.length, 1));
+  const startX = 175;
+
+  return (
+    <svg viewBox="0 0 720 200" className="note-staff" role="img">
+      {[65, 85, 105, 125, 145].map(y => (
+        <line
+          key={y}
+          x1="20"
+          y1={y}
+          x2="700"
+          y2={y}
+          stroke="currentColor"
+          strokeWidth="1.5"
+        />
+      ))}
+
+      <text x="25" y="118" fontSize="48" fill="currentColor">𝄞</text>
+
+      <text x="105" y="94" fontSize="23" textAnchor="middle" fill="currentColor">4</text>
+      <text x="105" y="119" fontSize="23" textAnchor="middle" fill="currentColor">4</text>
+
+      {question.notes.map((note, index) => {
+        const x = startX + index * spacing;
+        const isRest = note.toLowerCase().includes('rest');
+        const isWhole = note === 'whole';
+        const isHalf = note === 'half' || note === 'dottedHalf';
+        const isDotted = note.includes('dotted');
+        const isEighth = note === 'eighth';
+
+        let restSymbol = '𝄽';
+
+        if (note === 'halfRest') restSymbol = '𝄻';
+        if (note === 'eighthRest') restSymbol = '𝄾';
+
+        return (
+          <g key={index}>
+            {isRest ? (
+              <text
+                x={x}
+                y="116"
+                textAnchor="middle"
+                fontSize="34"
+                fill="currentColor"
+              >
+                {restSymbol}
+              </text>
+            ) : (
+              <>
+                <ellipse
+                  cx={x}
+                  cy="105"
+                  rx="10"
+                  ry="7"
+                  transform={`rotate(-20 ${x} 105)`}
+                  fill={isWhole || isHalf ? 'none' : 'currentColor'}
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+
+                {!isWhole && (
+                  <line
+                    x1={x + 8}
+                    y1="105"
+                    x2={x + 8}
+                    y2="48"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  />
+                )}
+
+                {isEighth && (
+                  <path
+                    d={`M${x + 8} 48 Q${x + 30} 57 ${x + 18} 75`}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                  />
+                )}
+
+                {isDotted && (
+                  <circle
+                    cx={x + 17}
+                    cy="105"
+                    r="3"
+                    fill="currentColor"
+                  />
+                )}
+              </>
+            )}
+          </g>
+        );
+      })}
+
+      <line
+        x1="700"
+        y1="65"
+        x2="700"
+        y2="145"
         stroke="currentColor"
         strokeWidth="2"
       />
@@ -122,6 +261,9 @@ export default function App() {
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [examStatus, setExamStatus] = useState('intro');
   const [examStartedAt, setExamStartedAt] = useState(null);
+
+  // آزمون انتخاب‌شده
+  const [activeExam, setActiveExam] = useState('note');
 
   useEffect(() => {
     localStorage.setItem('zand_students', JSON.stringify(students));
@@ -267,9 +409,18 @@ export default function App() {
     setExamResults([]);
   }
 
-  // شروع آزمون
-  function startExam() {
-    setQuestions(makeQuestions());
+  // شروع آزمون انتخاب‌شده
+  function startExam(type = 'note') {
+    setActiveExam(type);
+
+    if (type === 'note') {
+      setQuestions(makeQuestions());
+    } else {
+      setQuestions(
+        rhythmQuestions[type].map(question => ({ ...question }))
+      );
+    }
+
     setQuestionNumber(0);
     setScore(0);
     setSelectedAnswer(null);
@@ -284,7 +435,13 @@ export default function App() {
 
     setSelectedAnswer(answer);
 
-    if (answer === noteNames[questions[questionNumber]]) {
+    const currentQuestion = questions[questionNumber];
+
+    const correctAnswer = activeExam === 'note'
+      ? noteNames[currentQuestion]
+      : currentQuestion.answer;
+
+    if (answer === correctAnswer) {
       setScore(previous => previous + 1);
     }
   }
@@ -315,7 +472,11 @@ export default function App() {
           )
         : 0;
 
-      const finalScore = score * 2;
+      const examNames = {
+        note: 'آزمون نت‌خوانی',
+        simple: 'ریتم‌شناسی ساده',
+        hard: 'ریتم‌شناسی سخت'
+      };
 
       await tablesDB.createRow({
         databaseId: DATABASE_ID,
@@ -325,14 +486,13 @@ export default function App() {
         data: {
           studentId: user.$id,
           studentName: user.name || username || 'هنرجو',
-          examType: 'آزمون نت‌خوانی',
-          score: finalScore * 5,
+          examType: examNames[activeExam],
+          score: score * 10,
           totalQuestions: 10,
           correctAnswers: score,
           durationSeconds
         },
 
-        // اصلاح مجوزها:
         // فقط خود هنرجو مجوز خواندن ردیف خودش را دارد.
         // دسترسی مدرس از طریق مجوز Read در سطح جدول تأمین می‌شود.
         permissions: [
@@ -354,9 +514,24 @@ export default function App() {
     }
   }
 
+  // عنوان آزمون انتخاب‌شده
+  const examTitles = {
+    note: 'آزمون نت‌خوانی',
+    simple: 'ریتم‌شناسی ساده',
+    hard: 'ریتم‌شناسی سخت'
+  };
+
   // صفحه آزمون
   if (page === 'exam') {
-    const currentNote = questions[questionNumber];
+    const currentQuestion = questions[questionNumber];
+
+    const correctAnswer = activeExam === 'note'
+      ? noteNames[currentQuestion]
+      : currentQuestion?.answer;
+
+    const options = activeExam === 'note'
+      ? answerOptions
+      : currentQuestion?.options || [];
 
     return (
       <main className="academy">
@@ -365,7 +540,7 @@ export default function App() {
             <div className="brand-icon">زند</div>
             <div>
               <h2>ZAND ACADEMY</h2>
-              <span>آزمون نت‌خوانی</span>
+              <span>{examTitles[activeExam]}</span>
             </div>
           </div>
 
@@ -381,21 +556,28 @@ export default function App() {
         </nav>
 
         <section className="note-exam">
+
           {examStatus === 'intro' && (
             <div className="note-exam-card">
-              <span className="eyebrow">NOTE READING EXAM</span>
-              <h1>آزمون نت‌خوانی</h1>
+              <span className="eyebrow">MUSIC EXAM</span>
+              <h1>{examTitles[activeExam]}</h1>
+
               <p>
-                در این آزمون باید نام نت‌های نمایش داده‌شده روی خطوط حامل را تشخیص دهید.
+                {activeExam === 'note'
+                  ? 'در این آزمون باید نام نت‌های نمایش داده‌شده روی خطوط حامل را تشخیص دهید.'
+                  : 'در این آزمون الگوی ریتمیک را بررسی کنید و پاسخ درست را انتخاب کنید.'}
               </p>
 
               <div className="exam-info">
                 <span>۱۰ سؤال</span>
-                <span>کلید سل</span>
+                <span>{activeExam === 'note' ? 'کلید سل' : 'میزان ۴/۴'}</span>
                 <span>نمره از ۲۰</span>
               </div>
 
-              <button className="login-button" onClick={startExam}>
+              <button
+                className="login-button"
+                onClick={() => startExam(activeExam)}
+              >
                 شروع آزمون
               </button>
             </div>
@@ -407,43 +589,59 @@ export default function App() {
                 QUESTION {questionNumber + 1} / 10
               </span>
 
-              <h1>نام این نت چیست؟</h1>
+              <h1>
+                {activeExam === 'note'
+                  ? 'نام این نت چیست؟'
+                  : 'کدام گزینه الگوی ریتم را درست توصیف می‌کند؟'}
+              </h1>
 
               <div className="exam-progress">
                 <div style={{ width: `${(questionNumber + 1) * 10}%` }} />
               </div>
 
               <div className="staff-container">
-                <NoteStaff noteIndex={currentNote} />
+                {activeExam === 'note'
+                  ? <NoteStaff noteIndex={currentQuestion} />
+                  : <RhythmStaff question={currentQuestion} />}
               </div>
 
               <div className="answer-grid">
-                {answerOptions.map(answer => (
-                  <button
-                    key={answer}
-                    className={
-                      selectedAnswer === answer
-                        ? answer === noteNames[currentNote]
-                          ? 'answer-button correct'
-                          : 'answer-button wrong'
-                        : selectedAnswer !== null &&
-                          answer === noteNames[currentNote]
-                          ? 'answer-button correct'
-                          : 'answer-button'
-                    }
-                    onClick={() => selectAnswer(answer)}
-                    disabled={selectedAnswer !== null}
-                  >
-                    {answer}
-                  </button>
-                ))}
+                {options.map((answer, index) => {
+                  const answerValue = activeExam === 'note' ? answer : index;
+                  const isCorrectOption = activeExam === 'note'
+                    ? answer === correctAnswer
+                    : index === correctAnswer;
+
+                  const isSelected = selectedAnswer === answerValue;
+
+                  let buttonClass = 'answer-button';
+
+                  if (selectedAnswer !== null && isCorrectOption) {
+                    buttonClass = 'answer-button correct';
+                  } else if (isSelected && !isCorrectOption) {
+                    buttonClass = 'answer-button wrong';
+                  }
+
+                  return (
+                    <button
+                      key={index}
+                      className={buttonClass}
+                      onClick={() => selectAnswer(answerValue)}
+                      disabled={selectedAnswer !== null}
+                    >
+                      {answer}
+                    </button>
+                  );
+                })}
               </div>
 
               {selectedAnswer !== null && (
                 <div className="answer-feedback">
-                  {selectedAnswer === noteNames[currentNote]
+                  {selectedAnswer === correctAnswer
                     ? 'آفرین! پاسخ درست است.'
-                    : `پاسخ صحیح: ${noteNames[currentNote]}`}
+                    : activeExam === 'note'
+                      ? `پاسخ صحیح: ${correctAnswer}`
+                      : `پاسخ صحیح: ${options[correctAnswer]}`}
                 </div>
               )}
 
@@ -476,14 +674,17 @@ export default function App() {
               <p>تعداد پاسخ‌های نادرست: {10 - score} از ۱۰</p>
               <p>نتیجه با موفقیت در سامانه ثبت شد.</p>
 
-              <button className="login-button" onClick={startExam}>
+              <button
+                className="login-button"
+                onClick={() => startExam(activeExam)}
+              >
                 آزمون مجدد
               </button>
 
               <button
                 className="exam-link"
                 onClick={() => {
-                  setPage(role === 'teacher' ? 'teacher' : 'student');
+                  setPage('student');
                   setExamStatus('intro');
                 }}
               >
@@ -599,10 +800,12 @@ export default function App() {
                     <span>تعداد هنرجویان</span>
                     <strong>{students.length}</strong>
                   </div>
+
                   <div className="stat-card">
                     <span>آزمون‌های انجام‌شده</span>
                     <strong>{examResults.length}</strong>
                   </div>
+
                   <div className="stat-card">
                     <span>گزارش‌های ثبت‌شده</span>
                     <strong>{examResults.length}</strong>
@@ -614,6 +817,7 @@ export default function App() {
                 <div className="quick-grid">
                   <button onClick={() => setSection('students')}>＋ افزودن هنرجو</button>
                   <button onClick={() => setSection('exams')}>♫ مشاهده آزمون‌ها</button>
+
                   <button onClick={() => {
                     setSection('reports');
                     loadTeacherResults();
@@ -678,6 +882,7 @@ export default function App() {
             {section === 'exams' && (
               <>
                 <h2>آزمون‌های آکادمی</h2>
+
                 <p>
                   مدرس آزمون‌ها را مدیریت می‌کند؛ هر هنرجو پس از ورود به حساب
                   خودش، آزمون را شخصاً انجام می‌دهد.
@@ -693,17 +898,26 @@ export default function App() {
                     <span className="exam-status-ready">فعال</span>
                   </article>
 
-                  <article className="teacher-exam-card is-upcoming">
-                    <span className="teacher-exam-icon">♩</span>
+                  <article className="teacher-exam-card">
+                    <span className="teacher-exam-icon">🥁</span>
                     <div className="teacher-exam-copy">
-                      <strong>آزمون ریتم</strong>
-                      <span>شناخت کشش نت‌ها و میزان‌ها</span>
+                      <strong>ریتم‌شناسی ساده</strong>
+                      <span>۱۰ سؤال · سطح مقدماتی</span>
                     </div>
-                    <span className="exam-status-soon">به‌زودی</span>
+                    <span className="exam-status-ready">فعال</span>
+                  </article>
+
+                  <article className="teacher-exam-card">
+                    <span className="teacher-exam-icon">🎼</span>
+                    <div className="teacher-exam-copy">
+                      <strong>ریتم‌شناسی سخت</strong>
+                      <span>۱۰ سؤال · سطح پیشرفته</span>
+                    </div>
+                    <span className="exam-status-ready">فعال</span>
                   </article>
 
                   <article className="teacher-exam-card is-upcoming">
-                    <span className="teacher-exam-icon">♫</span>
+                    <span className="teacher-exam-icon">🎵</span>
                     <div className="teacher-exam-copy">
                       <strong>دستگاه‌شناسی</strong>
                       <span>شناخت دستگاه‌ها، آوازها و گوشه‌ها</span>
@@ -771,6 +985,7 @@ export default function App() {
                           onChange={e => setReportStudent(e.target.value)}
                         >
                           <option value="همه هنرجویان">همه هنرجویان</option>
+
                           {[...new Set(
                             examResults.map(item => item.student).filter(Boolean)
                           )].map((student, index) => (
@@ -779,6 +994,7 @@ export default function App() {
                             </option>
                           ))}
                         </select>
+
                         <span className="select-chevron">⌄</span>
                       </div>
                     </div>
@@ -839,6 +1055,7 @@ export default function App() {
                                     {result.correct} پاسخ صحیح از {result.total} سؤال
                                   </small>
                                 </div>
+
                                 <strong>{result.score} از ۲۰</strong>
                               </div>
                             ))}
@@ -883,19 +1100,33 @@ export default function App() {
           <div className="note-exam-card">
             <span className="eyebrow">STUDENT PANEL</span>
             <h1>خوش آمدی {username || 'هنرجو'}!</h1>
+
             <p>
               آزمون موردنظرت را انتخاب کن و مهارت موسیقی خودت را بسنج.
             </p>
 
-            <button
-              className="login-button"
-              onClick={() => {
-                setExamStatus('intro');
-                setPage('exam');
-              }}
-            >
-              شروع آزمون نت‌خوانی
-            </button>
+            <div className="student-exam-buttons">
+              <button
+                className="login-button"
+                onClick={() => startExam('note')}
+              >
+                شروع آزمون نت‌خوانی
+              </button>
+
+              <button
+                className="login-button"
+                onClick={() => startExam('simple')}
+              >
+                شروع ریتم‌شناسی ساده
+              </button>
+
+              <button
+                className="login-button"
+                onClick={() => startExam('hard')}
+              >
+                شروع ریتم‌شناسی سخت
+              </button>
+            </div>
           </div>
         </section>
 
@@ -1026,6 +1257,7 @@ export default function App() {
               <div className={`exam-icon ${exam.color}`}>
                 {exam.icon}
               </div>
+
               <span className="exam-tag">{exam.tag}</span>
               <h3>{exam.title}</h3>
               <p>{exam.description}</p>
