@@ -1,6 +1,20 @@
 
 import { useState, useEffect } from 'react';
+import { ID, Permission, Role } from 'appwrite';
 import './App.css';
+
+import { tablesDB } from './appwrite';
+
+import {
+  loginStudent as appwriteLogin,
+  logoutStudent as appwriteLogout,
+  isTeacher,
+  registerStudent,
+  getCurrentUser
+} from './auth';
+
+const DATABASE_ID = 'zand_academy';
+const RESULTS_TABLE_ID = 'results';
 
 const exams = [
   { icon: '𝄞', title: 'آزمون نت‌خوانی', description: 'تشخیص نام نت‌ها روی خطوط حامل', color: 'gold', tag: 'آموزش نت‌ها' },
@@ -32,9 +46,7 @@ function NoteStaff({ noteIndex }) {
           strokeWidth="1.5"
         />
       ))}
-
       <text x="42" y="158" fontSize="55" fill="currentColor">𝄞</text>
-
       <ellipse
         cx="175"
         cy={y}
@@ -43,7 +55,6 @@ function NoteStaff({ noteIndex }) {
         transform={`rotate(-20 175 ${y})`}
         fill="currentColor"
       />
-
       <line
         x1="183"
         y1={y}
@@ -56,11 +67,30 @@ function NoteStaff({ noteIndex }) {
   );
 }
 
+function convertResult(row) {
+  return {
+    id: row.$id,
+    studentId: row.studentId,
+    student: row.studentName || 'هنرجو',
+    exam: row.examType,
+    score: Number(row.score || 0) / 5,
+    correct: Number(row.correctAnswers || 0),
+    total: Number(row.totalQuestions || 0),
+    durationSeconds: Number(row.durationSeconds || 0),
+    date: row.$createdAt
+      ? new Date(row.$createdAt).toLocaleDateString('fa-IR')
+      : ''
+  };
+}
+
 export default function App() {
   const [role, setRole] = useState('student');
   const [page, setPage] = useState('login');
   const [section, setSection] = useState('home');
+
   const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+
   const [students, setStudents] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('zand_students')) || [];
@@ -69,69 +99,183 @@ export default function App() {
     }
   });
 
-  const [examResults, setExamResults] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('zand_results')) || [];
-    } catch {
-      return [];
-    }
-  });
+  const [examResults, setExamResults] = useState([]);
+  const [currentUser, setCurrentUser] = useState(null);
 
-  const [newStudent, setNewStudent] = useState('');
+  const [newStudentName, setNewStudentName] = useState('');
+  const [newStudentEmail, setNewStudentEmail] = useState('');
+  const [newStudentPassword, setNewStudentPassword] = useState('');
+
   const [reportStudent, setReportStudent] = useState('همه هنرجویان');
 
-  useEffect(() => {
-    localStorage.setItem('zand_students', JSON.stringify(students));
-  }, [students]);
-
-  useEffect(() => {
-    localStorage.setItem('zand_results', JSON.stringify(examResults));
-  }, [examResults]);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [isSavingResult, setIsSavingResult] = useState(false);
+  const [isLoadingResults, setIsLoadingResults] = useState(false);
 
   const [questions, setQuestions] = useState([]);
   const [questionNumber, setQuestionNumber] = useState(0);
   const [score, setScore] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [examStatus, setExamStatus] = useState('intro');
+  const [examStartedAt, setExamStartedAt] = useState(null);
 
-  function login(e) {
-    e.preventDefault();
-    if (role === 'student') {
-      const enteredName = username.trim();
-      const registeredStudent = students.find(
-        student => student.toLocaleLowerCase('fa') === enteredName.toLocaleLowerCase('fa')
-      );
-      if (!registeredStudent) {
-        alert('نام کاربری شما در فهرست هنرجویان ثبت نشده است. لطفاً نامی را وارد کنید که مدرس برای شما ثبت کرده است.');
-        return;
-      }
-      setUsername(registeredStudent);
+  useEffect(() => {
+    localStorage.setItem('zand_students', JSON.stringify(students));
+  }, [students]);
+
+  // دریافت نتایج از Appwrite برای پنل مدرس
+  async function loadTeacherResults() {
+    try {
+      setIsLoadingResults(true);
+
+      const response = await tablesDB.listRows({
+        databaseId: DATABASE_ID,
+        tableId: RESULTS_TABLE_ID
+      });
+
+      const results = (response.rows || []).map(convertResult);
+      setExamResults(results);
+
+    } catch (error) {
+      console.error('Load results error:', error);
+      alert('دریافت گزارش‌ها انجام نشد. دسترسی جدول results را بررسی کنید.');
+    } finally {
+      setIsLoadingResults(false);
     }
-    setPage(role === 'teacher' ? 'teacher' : 'student');
   }
 
-  function addStudent(e) {
+  // ورود هنرجو و مدرس
+  async function login(e) {
     e.preventDefault();
-    if (!newStudent.trim()) return;
-    setStudents([...students, newStudent.trim()]);
-    setNewStudent('');
+
+    if (isLoggingIn) return;
+
+    if (!username.trim() || !password) {
+      alert('لطفاً ایمیل و رمز عبور خود را وارد کنید.');
+      return;
+    }
+
+    try {
+      setIsLoggingIn(true);
+
+      await appwriteLogin(username.trim(), password);
+
+      const user = await getCurrentUser();
+      setCurrentUser(user);
+
+      if (role === 'teacher') {
+        const teacherAccess = await isTeacher();
+
+        if (!teacherAccess) {
+          await appwriteLogout();
+          setCurrentUser(null);
+          alert('این حساب دسترسی مدرس ندارد.');
+          return;
+        }
+
+        setPage('teacher');
+        setSection('home');
+
+        await loadTeacherResults();
+
+      } else {
+        setUsername(user?.name || username.trim());
+        setPage('student');
+      }
+
+    } catch (error) {
+      console.error('Login error:', error);
+      alert('ورود انجام نشد. ایمیل و رمز عبور را بررسی کنید.');
+    } finally {
+      setIsLoggingIn(false);
+    }
   }
 
-  function logout() {
+  // ثبت‌نام هنرجو
+  async function addStudent(e) {
+    e.preventDefault();
+
+    const fullName = newStudentName.trim();
+    const email = newStudentEmail.trim().toLowerCase();
+    const studentPassword = newStudentPassword;
+
+    if (!fullName || !email || !studentPassword) {
+      alert('لطفاً تمام اطلاعات هنرجو را وارد کنید.');
+      return;
+    }
+
+    if (studentPassword.length < 8) {
+      alert('رمز عبور باید حداقل ۸ کاراکتر داشته باشد.');
+      return;
+    }
+
+    try {
+      setIsRegistering(true);
+
+      const result = await registerStudent(
+        email,
+        studentPassword,
+        fullName
+      );
+
+      if (!result.success) {
+        throw new Error(result.message || 'ثبت هنرجو انجام نشد.');
+      }
+
+      setStudents(previous => {
+        const alreadyExists = previous.some(
+          student =>
+            student.toLocaleLowerCase('fa') ===
+            fullName.toLocaleLowerCase('fa')
+        );
+
+        return alreadyExists ? previous : [...previous, fullName];
+      });
+
+      setNewStudentName('');
+      setNewStudentEmail('');
+      setNewStudentPassword('');
+
+      alert('حساب هنرجو با موفقیت ساخته شد.');
+
+    } catch (error) {
+      console.error('Register student error:', error);
+      alert(error.message || 'ثبت هنرجو انجام نشد.');
+    } finally {
+      setIsRegistering(false);
+    }
+  }
+
+  // خروج از حساب
+  async function logout() {
+    try {
+      await appwriteLogout();
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+
+    setCurrentUser(null);
     setPage('login');
     setSection('home');
     setExamStatus('intro');
+    setUsername('');
+    setPassword('');
+    setExamResults([]);
   }
 
+  // شروع آزمون
   function startExam() {
     setQuestions(makeQuestions());
     setQuestionNumber(0);
     setScore(0);
     setSelectedAnswer(null);
+    setExamStartedAt(Date.now());
     setExamStatus('playing');
     setPage('exam');
   }
 
+  // انتخاب پاسخ
   function selectAnswer(answer) {
     if (selectedAnswer !== null) return;
 
@@ -142,26 +286,72 @@ export default function App() {
     }
   }
 
-  function nextQuestion() {
-    if (questionNumber === 9) {
-      const result = {
-        id: Date.now(),
-        student: username.trim() || 'هنرجوی مهمان',
-        exam: 'آزمون نت‌خوانی',
-        score: score * 2,
-        correct: score,
-        total: 10,
-        date: new Date().toLocaleDateString('fa-IR')
-      };
+  // ثبت نتیجه آزمون در Appwrite
+  async function nextQuestion() {
+    if (isSavingResult) return;
 
-      setExamResults(previous => [...previous, result]);
-      setExamStatus('result');
-    } else {
+    if (questionNumber !== 9) {
       setQuestionNumber(previous => previous + 1);
       setSelectedAnswer(null);
+      return;
+    }
+
+    try {
+      setIsSavingResult(true);
+
+      const user = await getCurrentUser();
+
+      if (!user?.$id) {
+        throw new Error('حساب هنرجو شناسایی نشد. دوباره وارد شوید.');
+      }
+
+      const durationSeconds = examStartedAt
+        ? Math.min(
+            86400,
+            Math.max(0, Math.floor((Date.now() - examStartedAt) / 1000))
+          )
+        : 0;
+
+      const finalScore = score * 2;
+
+      await tablesDB.createRow({
+        databaseId: DATABASE_ID,
+        tableId: RESULTS_TABLE_ID,
+        rowId: ID.unique(),
+
+        data: {
+          studentId: user.$id,
+          studentName: user.name || username || 'هنرجو',
+          examType: 'آزمون نت‌خوانی',
+          score: finalScore * 5,
+          totalQuestions: 10,
+          correctAnswers: score,
+          durationSeconds
+        },
+
+        // اصلاح مجوزها:
+        // فقط خود هنرجو مجوز خواندن ردیف خودش را دارد.
+        // دسترسی مدرس از طریق مجوز Read در سطح جدول تأمین می‌شود.
+        permissions: [
+          Permission.read(Role.user(user.$id))
+        ]
+      });
+
+      setExamStatus('result');
+
+    } catch (error) {
+      console.error('Save exam result error:', error);
+
+      alert(
+        error.message ||
+        'ثبت نتیجه انجام نشد. دسترسی Create جدول results و تنظیمات RLS را بررسی کنید.'
+      );
+    } finally {
+      setIsSavingResult(false);
     }
   }
 
+  // صفحه آزمون
   if (page === 'exam') {
     const currentNote = questions[questionNumber];
 
@@ -175,10 +365,14 @@ export default function App() {
               <span>آزمون نت‌خوانی</span>
             </div>
           </div>
-          <button className="logout-button" onClick={() => {
-            setPage(role === 'teacher' ? 'teacher' : 'student');
-            setExamStatus('intro');
-          }}>
+
+          <button
+            className="logout-button"
+            onClick={() => {
+              setPage(role === 'teacher' ? 'teacher' : 'student');
+              setExamStatus('intro');
+            }}
+          >
             بازگشت
           </button>
         </nav>
@@ -188,12 +382,16 @@ export default function App() {
             <div className="note-exam-card">
               <span className="eyebrow">NOTE READING EXAM</span>
               <h1>آزمون نت‌خوانی</h1>
-              <p>در این آزمون باید نام نت‌های نمایش داده‌شده روی خطوط حامل را تشخیص دهید.</p>
+              <p>
+                در این آزمون باید نام نت‌های نمایش داده‌شده روی خطوط حامل را تشخیص دهید.
+              </p>
+
               <div className="exam-info">
                 <span>۱۰ سؤال</span>
                 <span>کلید سل</span>
                 <span>نمره از ۲۰</span>
               </div>
+
               <button className="login-button" onClick={startExam}>
                 شروع آزمون
               </button>
@@ -202,7 +400,10 @@ export default function App() {
 
           {examStatus === 'playing' && questions.length > 0 && (
             <div className="note-exam-card">
-              <span className="eyebrow">QUESTION {questionNumber + 1} / 10</span>
+              <span className="eyebrow">
+                QUESTION {questionNumber + 1} / 10
+              </span>
+
               <h1>نام این نت چیست؟</h1>
 
               <div className="exam-progress">
@@ -222,7 +423,8 @@ export default function App() {
                         ? answer === noteNames[currentNote]
                           ? 'answer-button correct'
                           : 'answer-button wrong'
-                        : selectedAnswer !== null && answer === noteNames[currentNote]
+                        : selectedAnswer !== null &&
+                          answer === noteNames[currentNote]
                           ? 'answer-button correct'
                           : 'answer-button'
                     }
@@ -243,8 +445,16 @@ export default function App() {
               )}
 
               {selectedAnswer !== null && (
-                <button className="login-button next-question" onClick={nextQuestion}>
-                  {questionNumber === 9 ? 'مشاهده نتیجه' : 'سؤال بعدی'}
+                <button
+                  className="login-button next-question"
+                  onClick={nextQuestion}
+                  disabled={isSavingResult}
+                >
+                  {isSavingResult
+                    ? 'در حال ذخیره نتیجه...'
+                    : questionNumber === 9
+                      ? 'ثبت و مشاهده نتیجه'
+                      : 'سؤال بعدی'}
                 </button>
               )}
             </div>
@@ -254,13 +464,26 @@ export default function App() {
             <div className="note-exam-card result-card">
               <span className="eyebrow">EXAM COMPLETED</span>
               <h1>آزمون به پایان رسید!</h1>
-              <div className="result-score">{score * 2} <span>از ۲۰</span></div>
+
+              <div className="result-score">
+                {score * 2} <span>از ۲۰</span>
+              </div>
+
               <p>تعداد پاسخ‌های صحیح: {score} از ۱۰</p>
               <p>تعداد پاسخ‌های نادرست: {10 - score} از ۱۰</p>
+              <p>نتیجه با موفقیت در سامانه ثبت شد.</p>
+
               <button className="login-button" onClick={startExam}>
                 آزمون مجدد
               </button>
-              <button className="exam-link" onClick={() => setPage(role === 'teacher' ? 'teacher' : 'student')}>
+
+              <button
+                className="exam-link"
+                onClick={() => {
+                  setPage(role === 'teacher' ? 'teacher' : 'student');
+                  setExamStatus('intro');
+                }}
+              >
                 بازگشت به صفحه اصلی
               </button>
             </div>
@@ -275,6 +498,7 @@ export default function App() {
     );
   }
 
+  // پنل مدرس
   if (page === 'teacher') {
     return (
       <main className="academy dashboard">
@@ -286,7 +510,10 @@ export default function App() {
               <span>پنل مدیریت مدرس</span>
             </div>
           </div>
-          <button className="logout-button" onClick={logout}>خروج</button>
+
+          <button className="logout-button" onClick={logout}>
+            خروج
+          </button>
         </nav>
 
         <section className="dashboard-welcome">
@@ -297,10 +524,36 @@ export default function App() {
 
         <div className="dashboard-layout">
           <aside className="dashboard-sidebar">
-            <button className={section === 'home' ? 'selected' : ''} onClick={() => setSection('home')}>⌂　داشبورد</button>
-            <button className={section === 'students' ? 'selected' : ''} onClick={() => setSection('students')}>♙　هنرجویان</button>
-            <button className={section === 'exams' ? 'selected' : ''} onClick={() => setSection('exams')}>♫　آزمون‌ها</button>
-            <button className={section === 'reports' ? 'selected' : ''} onClick={() => setSection('reports')}>▥　گزارش پیشرفت</button>
+            <button
+              className={section === 'home' ? 'selected' : ''}
+              onClick={() => setSection('home')}
+            >
+              ⌂　داشبورد
+            </button>
+
+            <button
+              className={section === 'students' ? 'selected' : ''}
+              onClick={() => setSection('students')}
+            >
+              ♙　هنرجویان
+            </button>
+
+            <button
+              className={section === 'exams' ? 'selected' : ''}
+              onClick={() => setSection('exams')}
+            >
+              ♫　آزمون‌ها
+            </button>
+
+            <button
+              className={section === 'reports' ? 'selected' : ''}
+              onClick={() => {
+                setSection('reports');
+                loadTeacherResults();
+              }}
+            >
+              ▥　گزارش پیشرفت
+            </button>
           </aside>
 
           <style>{`
@@ -324,26 +577,46 @@ export default function App() {
             .filter-heading label{color:var(--text-primary,#f7f1e7);font-weight:700;font-size:14px}
             .filter-heading small{color:var(--text-muted,#b9b1a4);font-size:11px}
             .student-select-wrap{position:relative;min-width:220px;max-width:100%}
-            .student-select-wrap select{appearance:none;width:100%;min-height:46px;padding:0 16px 0 42px;border:1px solid rgba(201,163,91,.45);border-radius:13px;background:#17263a;color:#f8f2e7;font:inherit;font-size:13px;outline:none;cursor:pointer;transition:border-color .2s,box-shadow .2s}
-            .student-select-wrap select:focus{border-color:#d8b46f;box-shadow:0 0 0 3px rgba(216,180,111,.15)}
+            .student-select-wrap select{appearance:none;width:100%;min-height:46px;padding:0 16px 0 42px;border:1px solid rgba(201,163,91,.45);border-radius:13px;background:#17263a;color:#f8f2e7;font:inherit;font-size:13px;outline:none;cursor:pointer}
             .student-select-wrap select option{background:#17263a;color:#f8f2e7}
             .select-chevron{position:absolute;left:15px;top:50%;transform:translateY(-55%);color:#e5c27e;font-size:20px;pointer-events:none}
+            .register-student-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+            .register-student-fields input{min-width:0;width:100%;box-sizing:border-box}
+            @media(max-width:700px){.register-student-fields{grid-template-columns:1fr}}
             @media(max-width:600px){.polished-student-filter{align-items:stretch}.student-select-wrap{width:100%;min-width:0}.teacher-exam-card{padding:14px}}
           `}</style>
+
           <section className="dashboard-content">
             {section === 'home' && (
               <>
                 <h2>نمای کلی آکادمی</h2>
+
                 <div className="dashboard-stats">
-                  <div className="stat-card"><span>تعداد هنرجویان</span><strong>{students.length}</strong></div>
-                  <div className="stat-card"><span>آزمون‌های انجام‌شده</span><strong>{examResults.length}</strong></div>
-                  <div className="stat-card"><span>گزارش‌های ثبت‌شده</span><strong>{examResults.length}</strong></div>
+                  <div className="stat-card">
+                    <span>تعداد هنرجویان</span>
+                    <strong>{students.length}</strong>
+                  </div>
+                  <div className="stat-card">
+                    <span>آزمون‌های انجام‌شده</span>
+                    <strong>{examResults.length}</strong>
+                  </div>
+                  <div className="stat-card">
+                    <span>گزارش‌های ثبت‌شده</span>
+                    <strong>{examResults.length}</strong>
+                  </div>
                 </div>
+
                 <h3>دسترسی سریع</h3>
+
                 <div className="quick-grid">
                   <button onClick={() => setSection('students')}>＋ افزودن هنرجو</button>
                   <button onClick={() => setSection('exams')}>♫ مشاهده آزمون‌ها</button>
-                  <button onClick={() => setSection('reports')}>▥ گزارش پیشرفت</button>
+                  <button onClick={() => {
+                    setSection('reports');
+                    loadTeacherResults();
+                  }}>
+                    ▥ گزارش پیشرفت
+                  </button>
                 </div>
               </>
             )}
@@ -351,20 +624,50 @@ export default function App() {
             {section === 'students' && (
               <>
                 <h2>مدیریت هنرجویان</h2>
-                <p>هنرجویان خود را به فهرست آکادمی اضافه کنید.</p>
+                <p>برای هر هنرجو یک حساب کاربری اختصاصی بسازید.</p>
+
                 <form className="add-student-form" onSubmit={addStudent}>
-                  <input value={newStudent} onChange={e => setNewStudent(e.target.value)} placeholder="نام هنرجو را وارد کنید" />
-                  <button type="submit">افزودن هنرجو</button>
+                  <div className="register-student-fields">
+                    <input
+                      type="text"
+                      value={newStudentName}
+                      onChange={e => setNewStudentName(e.target.value)}
+                      placeholder="نام و نام خانوادگی هنرجو"
+                      required
+                    />
+
+                    <input
+                      type="email"
+                      value={newStudentEmail}
+                      onChange={e => setNewStudentEmail(e.target.value)}
+                      placeholder="ایمیل هنرجو"
+                      required
+                    />
+
+                    <input
+                      type="password"
+                      value={newStudentPassword}
+                      onChange={e => setNewStudentPassword(e.target.value)}
+                      placeholder="رمز عبور (حداقل ۸ کاراکتر)"
+                      minLength={8}
+                      required
+                    />
+                  </div>
+
+                  <button type="submit" disabled={isRegistering}>
+                    {isRegistering ? 'در حال ساخت حساب...' : 'ساخت حساب هنرجو'}
+                  </button>
                 </form>
+
                 <div className="student-list">
-                  {students.length === 0 ? <p>هنوز هنرجویی اضافه نشده است.</p> :
-                    students.map((student, index) => (
-                      <div className="student-row" key={index}>
-                        <span>{student}</span>
-                        <button onClick={() => setStudents(students.filter((_, i) => i !== index))}>حذف</button>
-                      </div>
-                    ))
-                  }
+                  {students.length === 0 ? (
+                    <p>هنوز هنرجویی اضافه نشده است.</p>
+                  ) : students.map((student, index) => (
+                    <div className="student-row" key={`${student}-${index}`}>
+                      <span>{student}</span>
+                      <span>ثبت‌شده</span>
+                    </div>
+                  ))}
                 </div>
               </>
             )}
@@ -372,7 +675,11 @@ export default function App() {
             {section === 'exams' && (
               <>
                 <h2>آزمون‌های آکادمی</h2>
-                <p>مدرس آزمون‌ها را مدیریت می‌کند؛ هر هنرجو پس از ورود به حساب خودش، آزمون را شخصاً انجام می‌دهد.</p>
+                <p>
+                  مدرس آزمون‌ها را مدیریت می‌کند؛ هر هنرجو پس از ورود به حساب
+                  خودش، آزمون را شخصاً انجام می‌دهد.
+                </p>
+
                 <div className="teacher-exam-grid">
                   <article className="teacher-exam-card">
                     <span className="teacher-exam-icon">𝄞</span>
@@ -382,6 +689,7 @@ export default function App() {
                     </div>
                     <span className="exam-status-ready">فعال</span>
                   </article>
+
                   <article className="teacher-exam-card is-upcoming">
                     <span className="teacher-exam-icon">♩</span>
                     <div className="teacher-exam-copy">
@@ -390,6 +698,7 @@ export default function App() {
                     </div>
                     <span className="exam-status-soon">به‌زودی</span>
                   </article>
+
                   <article className="teacher-exam-card is-upcoming">
                     <span className="teacher-exam-icon">♫</span>
                     <div className="teacher-exam-copy">
@@ -399,9 +708,13 @@ export default function App() {
                     <span className="exam-status-soon">به‌زودی</span>
                   </article>
                 </div>
+
                 <div className="teacher-exam-note">
                   <span>ⓘ</span>
-                  <p>برای ثبت دقیق نمره، هنرجو باید با نام کاربری خودش وارد شود و آزمون را از پنل هنرجو شروع کند. نتیجه به‌صورت خودکار در گزارش‌های مدرس ثبت می‌شود.</p>
+                  <p>
+                    برای ثبت دقیق نمره، هنرجو باید با حساب خودش وارد شود و
+                    آزمون را از پنل هنرجو شروع کند.
+                  </p>
                 </div>
               </>
             )}
@@ -410,72 +723,128 @@ export default function App() {
               <>
                 <h2>گزارش پیشرفت هنرجویان</h2>
 
-                <div className="dashboard-stats">
-                  <div className="stat-card">
-                    <span>تعداد آزمون‌های انجام‌شده</span>
-                    <strong>{examResults.length}</strong>
-                  </div>
+                {isLoadingResults ? (
+                  <p>در حال دریافت گزارش‌ها از Appwrite...</p>
+                ) : (
+                  <>
+                    <div className="dashboard-stats">
+                      <div className="stat-card">
+                        <span>تعداد آزمون‌های انجام‌شده</span>
+                        <strong>{examResults.length}</strong>
+                      </div>
 
-                  <div className="stat-card">
-                    <span>میانگین نمرات</span>
-                    <strong>
-                      {examResults.length
-                        ? (examResults.reduce((sum, item) => sum + item.score, 0) / examResults.length).toFixed(1)
-                        : '۰'}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="report-filter polished-student-filter">
-                  <div className="filter-heading">
-                    <span className="filter-avatar">♙</span>
-                    <div>
-                      <label htmlFor="report-student">فیلتر گزارش بر اساس هنرجو</label>
-                      <small>برای دیدن کارنامه یک هنرجو، نام او را انتخاب کنید.</small>
+                      <div className="stat-card">
+                        <span>میانگین نمرات</span>
+                        <strong>
+                          {examResults.length
+                            ? (
+                                examResults.reduce(
+                                  (sum, item) => sum + item.score,
+                                  0
+                                ) / examResults.length
+                              ).toFixed(1)
+                            : '۰'}
+                        </strong>
+                      </div>
                     </div>
-                  </div>
-                  <div className="student-select-wrap">
-                    <select id="report-student" value={reportStudent} onChange={e => setReportStudent(e.target.value)}>
-                      <option value="همه هنرجویان">همه هنرجویان</option>
-                      {[...new Set([...students, ...examResults.map(item => item.student).filter(Boolean)])].map((student, index) => <option key={`${student}-${index}`} value={student}>{student}</option>)}
-                    </select>
-                    <span className="select-chevron">⌄</span>
-                  </div>
-                </div>
 
-                {(() => {
-                  const filteredResults = reportStudent === 'همه هنرجویان'
-                    ? examResults
-                    : examResults.filter(item => item.student === reportStudent);
-                  const average = filteredResults.length
-                    ? (filteredResults.reduce((sum, item) => sum + Number(item.score || 0), 0) / filteredResults.length).toFixed(1)
-                    : '۰';
-                  return (
-                    <>
-                      <div className="dashboard-stats report-stats">
-                        <div className="stat-card"><span>تعداد آزمون‌ها</span><strong>{filteredResults.length}</strong></div>
-                        <div className="stat-card"><span>میانگین نمره</span><strong>{average} از ۲۰</strong></div>
-                        <div className="stat-card"><span>بهترین نمره</span><strong>{filteredResults.length ? Math.max(...filteredResults.map(item => Number(item.score || 0))) : '۰'} از ۲۰</strong></div>
+                    <div className="report-filter polished-student-filter">
+                      <div className="filter-heading">
+                        <span className="filter-avatar">♙</span>
+                        <div>
+                          <label htmlFor="report-student">
+                            فیلتر گزارش بر اساس هنرجو
+                          </label>
+                          <small>
+                            برای دیدن کارنامه یک هنرجو، نام او را انتخاب کنید.
+                          </small>
+                        </div>
                       </div>
-                      <div className="student-list">
-                        {filteredResults.length === 0 ? (
-                          <p>برای این هنرجو هنوز گزارشی ثبت نشده است.</p>
-                        ) : (
-                          [...filteredResults].reverse().map(result => (
-                            <div className="student-row" key={result.id}>
-                              <div>
-                                <strong>{result.student}</strong>
-                                <p>{result.exam} - {result.date}</p>
-                                <small>{result.correct} پاسخ صحیح از {result.total} سؤال</small>
-                              </div>
-                              <strong>{result.score} از ۲۰</strong>
+
+                      <div className="student-select-wrap">
+                        <select
+                          id="report-student"
+                          value={reportStudent}
+                          onChange={e => setReportStudent(e.target.value)}
+                        >
+                          <option value="همه هنرجویان">همه هنرجویان</option>
+                          {[...new Set(
+                            examResults.map(item => item.student).filter(Boolean)
+                          )].map((student, index) => (
+                            <option key={`${student}-${index}`} value={student}>
+                              {student}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="select-chevron">⌄</span>
+                      </div>
+                    </div>
+
+                    {(() => {
+                      const filteredResults =
+                        reportStudent === 'همه هنرجویان'
+                          ? examResults
+                          : examResults.filter(
+                              item => item.student === reportStudent
+                            );
+
+                      const average = filteredResults.length
+                        ? (
+                            filteredResults.reduce(
+                              (sum, item) => sum + Number(item.score || 0),
+                              0
+                            ) / filteredResults.length
+                          ).toFixed(1)
+                        : '۰';
+
+                      return (
+                        <>
+                          <div className="dashboard-stats report-stats">
+                            <div className="stat-card">
+                              <span>تعداد آزمون‌ها</span>
+                              <strong>{filteredResults.length}</strong>
                             </div>
-                          ))
-                        )}
-                      </div>
-                    </>
-                  );
-                })()}
+
+                            <div className="stat-card">
+                              <span>میانگین نمره</span>
+                              <strong>{average} از ۲۰</strong>
+                            </div>
+
+                            <div className="stat-card">
+                              <span>بهترین نمره</span>
+                              <strong>
+                                {filteredResults.length
+                                  ? Math.max(
+                                      ...filteredResults.map(
+                                        item => Number(item.score || 0)
+                                      )
+                                    )
+                                  : '۰'} از ۲۰
+                              </strong>
+                            </div>
+                          </div>
+
+                          <div className="student-list">
+                            {filteredResults.length === 0 ? (
+                              <p>برای این هنرجو هنوز گزارشی ثبت نشده است.</p>
+                            ) : [...filteredResults].reverse().map(result => (
+                              <div className="student-row" key={result.id}>
+                                <div>
+                                  <strong>{result.student}</strong>
+                                  <p>{result.exam} - {result.date}</p>
+                                  <small>
+                                    {result.correct} پاسخ صحیح از {result.total} سؤال
+                                  </small>
+                                </div>
+                                <strong>{result.score} از ۲۰</strong>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </>
+                )}
               </>
             )}
           </section>
@@ -489,6 +858,7 @@ export default function App() {
     );
   }
 
+  // پنل هنرجو
   if (page === 'student') {
     return (
       <main className="academy">
@@ -500,18 +870,27 @@ export default function App() {
               <span>پنل هنرجو</span>
             </div>
           </div>
-          <button className="logout-button" onClick={logout}>خروج</button>
+
+          <button className="logout-button" onClick={logout}>
+            خروج
+          </button>
         </nav>
 
         <section className="note-exam">
           <div className="note-exam-card">
             <span className="eyebrow">STUDENT PANEL</span>
             <h1>خوش آمدی {username || 'هنرجو'}!</h1>
-            <p>آزمون موردنظرت را انتخاب کن و مهارت موسیقی خودت را بسنج.</p>
-            <button className="login-button" onClick={() => {
-              setExamStatus('intro');
-              setPage('exam');
-            }}>
+            <p>
+              آزمون موردنظرت را انتخاب کن و مهارت موسیقی خودت را بسنج.
+            </p>
+
+            <button
+              className="login-button"
+              onClick={() => {
+                setExamStatus('intro');
+                setPage('exam');
+              }}
+            >
               شروع آزمون نت‌خوانی
             </button>
           </div>
@@ -525,6 +904,7 @@ export default function App() {
     );
   }
 
+  // صفحه ورود
   return (
     <main className="academy">
       <nav className="navbar">
@@ -535,14 +915,25 @@ export default function App() {
             <span>آکادمی تخصصی موسیقی</span>
           </div>
         </div>
+
         <span className="nav-label">سامانه آموزش و آزمون موسیقی</span>
       </nav>
 
       <section className="hero">
         <div className="hero-text">
           <span className="eyebrow">آموزش • تمرین • پیشرفت</span>
-          <h1>مسیر یادگیری موسیقی،<br /><span>با نظم و خلاقیت</span></h1>
-          <p>به فضای اختصاصی آکادمی زند خوش آمدید. مهارت‌های موسیقی خود را بسنجید و مسیر پیشرفت خود را دنبال کنید.</p>
+
+          <h1>
+            مسیر یادگیری موسیقی،
+            <br />
+            <span>با نظم و خلاقیت</span>
+          </h1>
+
+          <p>
+            به فضای اختصاصی آکادمی زند خوش آمدید. مهارت‌های موسیقی خود را
+            بسنجید و مسیر پیشرفت خود را دنبال کنید.
+          </p>
+
           <div className="hero-note">♫</div>
         </div>
 
@@ -552,18 +943,68 @@ export default function App() {
           <p className="card-subtitle">نقش خود را برای ورود انتخاب کنید</p>
 
           <div className="role-tabs">
-            <button className={role === 'student' ? 'active' : ''} onClick={() => setRole('student')}>هنرجو</button>
-            <button className={role === 'teacher' ? 'active' : ''} onClick={() => setRole('teacher')}>مدرس</button>
+            <button
+              className={role === 'student' ? 'active' : ''}
+              onClick={() => {
+                setRole('student');
+                setUsername('');
+                setPassword('');
+              }}
+              type="button"
+            >
+              هنرجو
+            </button>
+
+            <button
+              className={role === 'teacher' ? 'active' : ''}
+              onClick={() => {
+                setRole('teacher');
+                setUsername('');
+                setPassword('');
+              }}
+              type="button"
+            >
+              مدرس
+            </button>
           </div>
 
           <form onSubmit={login}>
-            <label>نام کاربری</label>
-            <input value={username} onChange={e => setUsername(e.target.value)} placeholder="نام کاربری خود را وارد کنید" />
+            <label>
+              {role === 'teacher' ? 'ایمیل مدرس' : 'ایمیل هنرجو'}
+            </label>
+
+            <input
+              type="email"
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              placeholder="ایمیل حساب کاربری را وارد کنید"
+              required
+            />
+
             <label>رمز عبور</label>
-            <input type="password" placeholder="رمز عبور خود را وارد کنید" />
-            <button className="login-button" type="submit">ورود به حساب کاربری <span>←</span></button>
+
+            <input
+              className="login-input"
+              type="password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder="رمز عبور خود را وارد کنید"
+              required
+            />
+
+            <button
+              className="login-button"
+              type="submit"
+              disabled={isLoggingIn}
+            >
+              {isLoggingIn ? 'در حال بررسی...' : 'ورود به حساب کاربری'}
+              <span>←</span>
+            </button>
           </form>
-          <div className="security">✦ فضای اختصاصی اعضای آکادمی زند</div>
+
+          <div className="security">
+            ✦ فضای اختصاصی اعضای آکادمی زند
+          </div>
         </div>
       </section>
 
@@ -575,14 +1016,23 @@ export default function App() {
             <p>مهارت‌های موسیقی خود را توسعه دهید.</p>
           </div>
         </div>
+
         <div className="exam-grid">
           {exams.map(exam => (
             <article className="exam-card" key={exam.title}>
-              <div className={`exam-icon ${exam.color}`}>{exam.icon}</div>
+              <div className={`exam-icon ${exam.color}`}>
+                {exam.icon}
+              </div>
               <span className="exam-tag">{exam.tag}</span>
               <h3>{exam.title}</h3>
               <p>{exam.description}</p>
-              <button className="exam-link" onClick={() => alert('ابتدا وارد حساب کاربری شوید.')}>ورود به بخش <span>←</span></button>
+
+              <button
+                className="exam-link"
+                onClick={() => alert('ابتدا وارد حساب کاربری شوید.')}
+              >
+                ورود به بخش <span>←</span>
+              </button>
             </article>
           ))}
         </div>
